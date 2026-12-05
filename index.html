@@ -18,6 +18,7 @@
         <div class="input-section">
             <input id="taskInput" type="text" placeholder="Please enter your task">
             <button id="addTaskBtn">Add</button>
+            <button id="downloadJSONBtn">Download JSON</button>
         </div>
 
         <!-- Task List -->
@@ -40,31 +41,9 @@
                 <button type="button" class="filter-btn" data-filter="completed">Completed</button>
             </div>
 
-            <ul id="taskList">
-                <li>
-                    <input type="checkbox">
-                    <span>Eating</span>
-                    <button class="edit-btn" type="button">Edit</button>
-                    <button type="button">Delete</button>
-                </li>
-
-                <li>
-                    <input type="checkbox">
-                    <span>Reading</span>
-                    <button class="edit-btn" type="button">Edit</button>
-                    <button type="button">Delete</button>
-                </li>
-
-                <li>
-                    <input type="checkbox">
-                    <span>Sleeping</span>
-                    <button class="edit-btn" type="button">Edit</button>
-                    <button type="button">Delete</button>
-                </li>
-
-            </ul>
+            <!-- JavaScript will insert tasks here -->
+            <ul id="taskList"></ul>
         </div>
-    </div>
 
     <script src="script.js"></script>
 

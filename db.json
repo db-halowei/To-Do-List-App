@@ -1,0 +1,25 @@
+{
+  "todos": [
+    {
+      "id": "1",
+      "title": "Reading",
+      "completed": false
+    },
+    {
+      "id": "2",
+      "title": "Eating",
+      "completed": false
+    },
+    {
+      "id": "3",
+      "title": "Sleeping",
+      "completed": true
+    },
+    {
+      "id": "4",
+      "title": "Playing",
+      "completed": false
+    }
+  ],
+  "$schema": "./node_modules/json-server/schema.json"
+}

@@ -1,46 +1,63 @@
-// Get HTML elements
+// API command: json-server.cmd db.json
+
+// 1. GET HTML ELEMENTS
 const taskInput = document.getElementById("taskInput");
 const addTaskBtn = document.getElementById("addTaskBtn");
+const downloadJSONBtn = document.getElementById("downloadJSONBtn");
 const taskList = document.getElementById("taskList");
 const searchInput = document.getElementById("searchInput");
 const filterButtons = document.querySelectorAll(".filter-btn");
 
-// Function to save tasks into Local Storage
-function saveTasks(){
+// JSON SERVER API URL
+const API_URL = "http://localhost:3000/todos";
+
+// 2. SAVE TASKS INTO LOCAL STORAGE
+function saveTasks() {
     const tasks = [];
 
-    // Get all tasks from task list
     taskList.querySelectorAll("li").forEach(function(task) {
         const span = task.querySelector("span");
         const checkbox = task.querySelector("input[type='checkbox']");
 
-        // Get task information
+        // Skip tasks currently being edited
+        if (!span || !checkbox) {
+            return;
+        }
+
         const taskData = {
+            id: task.dataset.id || null,
             text: span.textContent,
             completed: checkbox.checked
         };
 
-        // Add task information into the array
         tasks.push(taskData);
     });
 
-    // Save tasks into Local Storage
     localStorage.setItem("tasks", JSON.stringify(tasks));
 }
 
-// Search and filter tasks
+// 3. SEARCH AND FILTER TASKS
 function filterTasks() {
     const searchText = searchInput.value.toLowerCase();
-    const activeFilter = document.querySelector(".filter-btn.active").dataset.filter;
+    const activeButton = document.querySelector(".filter-btn.active");
+
+    if (!activeButton) {
+        return;
+    }
+
+    const activeFilter = activeButton.dataset.filter;
 
     taskList.querySelectorAll("li").forEach(function(task) {
-        const taskText = task.querySelector("span").textContent.toLowerCase();
-        const isCompleted = task.classList.contains("completed");
+        const span = task.querySelector("span");
 
-        // Check whether task matches search text
+        if (!span) {
+            return;
+        }
+
+        const taskText = span.textContent.toLowerCase();
+        const isCompleted = task.classList.contains("completed");
         const matchesSearch = taskText.includes(searchText);
 
-        // Check whether task matches selected filter
         let matchesFilter = true;
 
         if (activeFilter === "active") {
@@ -51,7 +68,6 @@ function filterTasks() {
             matchesFilter = isCompleted;
         }
 
-        // Display or hide task
         if (matchesSearch && matchesFilter) {
             task.style.display = "flex";
         } else {
@@ -60,42 +76,40 @@ function filterTasks() {
     });
 }
 
+
 // Listen for search input
 searchInput.addEventListener("input", filterTasks);
+
 
 // Listen for filter button clicks
 filterButtons.forEach(function(button) {
     button.addEventListener("click", function() {
 
-        // Remove active class from all buttons
         filterButtons.forEach(function(btn) {
             btn.classList.remove("active");
         });
 
-        // Highlight selected filter button
         button.classList.add("active");
 
-        // Apply selected filter
         filterTasks();
     });
 });
 
-// Function to add a new task
-function addTask() {
-    const taskText = taskInput.value.trim();
 
-    // Check whether input is empty
-    if (taskText === "") {
-        console.log("Please enter a task!");
-        return;
-    }
+// 4. CREATE TASK ELEMENT
+function createTaskElement(taskText, completed = false, taskId = null) {
 
-    // Create a new list item
     const li = document.createElement("li");
 
-    // Create checkbox for a new task
+    // Store API task ID
+    if (taskId !== null) {
+        li.dataset.id = taskId;
+    }
+
+    // Create checkbox
     const checkbox = document.createElement("input");
     checkbox.type = "checkbox";
+    checkbox.checked = completed;
 
     // Create task text
     const span = document.createElement("span");
@@ -112,57 +126,231 @@ function addTask() {
     deleteBtn.textContent = "Delete";
     deleteBtn.type = "button";
 
-    // Add checkbox, text & delete button into the list item
+    // Restore completed styling
+    if (completed) {
+        li.classList.add("completed");
+    }
+
+    // Add elements into list item
     li.appendChild(checkbox);
     li.appendChild(span);
     li.appendChild(editBtn);
     li.appendChild(deleteBtn);
 
-    // Add new task into the task list
-    taskList.appendChild(li);
-
-    // Save tasks into Local Storage
-    saveTasks();
-
-    // Clear input field
-    taskInput.value = "";
+    return li;
 }
 
-// Listen for Add button clicks
-addTaskBtn.addEventListener("click", addTask);
 
-// Listen for Delete button clicks
-taskList.addEventListener("click", function(event) {
-    const task = event.target.closest("li");
+// 5. ADD TASK USING POST API
+addTaskBtn.addEventListener("click", function() {
 
-    if(!task)
+    const title = taskInput.value.trim();
+
+    // Check whether the input is empty
+    if (title === "") {
+        alert("Please enter a task!");
         return;
-
-    // Delete task
-    if (event.target.tagName === "BUTTON" && event.target.textContent === "Delete") {
-        task.remove();
-
-        // Save after deleting a task
-        saveTasks();
     }
 
-    // Complete task
-    if (event.target.type == "checkbox"){
-        task.classList.toggle("completed");
-        
-        // Save after completing or uncompleting a task
+    // Send POST request to JSON Server
+    fetch(API_URL, {
+
+        method: "POST",
+
+        headers: {
+            "Content-Type": "application/json"
+        },
+
+        body: JSON.stringify({
+            title: title,
+            completed: false
+        })
+
+    })
+
+    .then(response => {
+
+        if (!response.ok) {
+            throw new Error("Failed to add task");
+        }
+
+        return response.json();
+
+    })
+
+    .then(newTask => {
+
+        console.log("Task added successfully:", newTask);
+
+        // Create task element using the returned API data
+        const li = createTaskElement(
+            newTask.title,
+            newTask.completed,
+            newTask.id
+        );
+
+        // Display the new task
+        taskList.appendChild(li);
+
         saveTasks();
         filterTasks();
+
+        // Clear input field
+        taskInput.value = "";
+
+    })
+
+    .catch(error => {
+
+        console.log("Error:", error);
+        alert("Unable to add task!");
+
+    });
+
+});
+
+// 6. EDIT, DELETE AND COMPLETE TASKS
+taskList.addEventListener("click", function(event) {
+
+    const task = event.target.closest("li");
+
+    if (!task) {
+        return;
     }
 
-    // Edit task
-    if(event.target.classList.contains("edit-btn")){
+    
+    // DELETE TASK USING JSON SERVER API
+    if (
+        event.target.tagName === "BUTTON" &&
+        event.target.textContent === "Delete"
+    ) {
+
+        // Get task ID
+        const taskId = task.dataset.id;
+
+        // Check whether task ID exists
+        if (!taskId) {
+            alert("Task ID is missing!");
+            return;
+        }
+
+        // Send DELETE request to JSON Server
+        fetch(`${API_URL}/${taskId}`, {
+
+            method: "DELETE"
+
+        })
+
+        .then(response => {
+
+            if (!response.ok) {
+                throw new Error("Failed to delete task");
+            }
+
+            console.log("Task deleted successfully!");
+
+            // Remove task from webpage
+            task.remove();
+
+            // Apply search and filter
+            filterTasks();
+
+        })
+
+        .catch(error => {
+
+            console.log("Error:", error);
+            alert("Unable to delete task!");
+
+        });
+
+        return;
+    }
+
+
+
+    // COMPLETE TASK USING PATCH API
+    if (event.target.type === "checkbox") {
+
+        const taskId = task.dataset.id;
+        const checkbox = event.target;
+
+        // Check whether task ID exists
+        if (!taskId) {
+            alert("Task ID is missing!");
+            checkbox.checked = !checkbox.checked;
+            return;
+        }
+
+        // Get the new completion status
+        const newStatus = checkbox.checked;
+
+        // Send PATCH request to JSON Server
+        fetch(`${API_URL}/${taskId}`, {
+
+            method: "PATCH",
+
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                completed: newStatus
+            })
+
+        })
+
+        .then(response => {
+
+            if (!response.ok) {
+                throw new Error("Failed to update task status");
+            }
+
+            return response.json();
+
+        })
+
+        .then(updatedTask => {
+
+            console.log("Task status updated:", updatedTask);
+
+            // Update completed styling
+            task.classList.toggle(
+                "completed",
+                updatedTask.completed
+            );
+
+            // Update Local Storage
+            saveTasks();
+
+            // Apply search and filter
+            filterTasks();
+
+        })
+
+        .catch(error => {
+
+            console.log("Error:", error);
+
+            // Restore previous checkbox status
+            checkbox.checked = !newStatus;
+
+            alert("Unable to update task status!");
+
+        });
+
+        return;
+    }
+
+
+    // EDIT TASK
+    if (event.target.classList.contains("edit-btn")) {
+
         const span = task.querySelector("span");
 
-        // Get current task text
         const currentText = span.textContent;
 
-        // Store original text for Cancel functionality
+        // Store original text for Cancel
         task.dataset.originalText = currentText;
 
         // Create input field
@@ -182,7 +370,7 @@ taskList.addEventListener("click", function(event) {
         cancelBtn.type = "button";
         cancelBtn.classList.add("cancel-btn");
 
-        // Replace task text with input field
+        // Replace task text with input
         span.replaceWith(editInput);
 
         // Hide Edit button
@@ -191,46 +379,104 @@ taskList.addEventListener("click", function(event) {
         // Insert Save and Cancel buttons
         task.insertBefore(saveBtn, event.target);
         task.insertBefore(cancelBtn, event.target);
+
+        return;
     }
 
-    // Update edited task
+
+    // SAVE EDITED TASK USING PATCH API
     if (event.target.textContent === "Save") {
+
         const editInput = task.querySelector("input[type='text']");
         const newText = editInput.value.trim();
 
         // Check whether edited text is empty
         if (newText === "") {
-            console.log("Task cannot be empty!");
+            alert("Task cannot be empty!");
             return;
         }
 
-        // Create updated task text
-        const span = document.createElement("span");
-        span.textContent = newText;
+        // Get API task ID
+        const taskId = task.dataset.id;
 
-        // Replace input field with updated text
-        editInput.replaceWith(span);
+        if (!taskId) {
+            alert("Task ID is missing!");
+            return;
+        }
 
-        // Save after editing a task
-        saveTasks();
+        // Send PATCH request to JSON Server
+        fetch(`${API_URL}/${taskId}`, {
 
-        // Refresh search and filter results
-        filterTasks();
+            method: "PATCH",
 
-        // Remove Save and Cancel buttons
-        task.querySelectorAll("button").forEach(function(button) {
-            if (button.textContent === "Save" || button.textContent === "Cancel") {
-                button.remove();
+            headers: {
+                "Content-Type": "application/json"
+            },
+
+            body: JSON.stringify({
+                title: newText
+            })
+
+        })
+
+        .then(response => {
+
+            if (!response.ok) {
+                throw new Error("Failed to update task");
             }
+
+            return response.json();
+
+        })
+
+        .then(updatedTask => {
+
+            console.log("Task updated successfully:", updatedTask);
+
+            // Update task title on webpage
+            const span = document.createElement("span");
+            span.textContent = updatedTask.title;
+
+            editInput.replaceWith(span);
+
+            // Remove Save and Cancel buttons
+            task.querySelectorAll("button").forEach(function(button) {
+
+                if (
+                    button.textContent === "Save" ||
+                    button.textContent === "Cancel"
+                ) {
+                    button.remove();
+                }
+
+            });
+
+            // Show Edit button again
+            task.querySelector(".edit-btn").style.display = "";
+
+            // Update Local Storage
+            saveTasks();
+
+            // Apply search and filter
+            filterTasks();
+
+        })
+
+        .catch(error => {
+
+            console.log("Error:", error);
+            alert("Unable to update task!");
+
         });
 
-        // Show Edit button again
-        task.querySelector(".edit-btn").style.display = "";
+        return;
     }
 
-    // Cancel editing
+    // CANCEL EDITING
     if (event.target.textContent === "Cancel") {
+
         const editInput = task.querySelector("input[type='text']");
+
         const originalText = task.dataset.originalText;
 
         const span = document.createElement("span");
@@ -240,77 +486,161 @@ taskList.addEventListener("click", function(event) {
 
         // Remove Save and Cancel buttons
         task.querySelectorAll("button").forEach(function(button) {
-            if (button.textContent === "Save" || button.textContent === "Cancel") {
+
+            if (
+                button.textContent === "Save" ||
+                button.textContent === "Cancel"
+            ) {
                 button.remove();
             }
+
         });
 
         // Show Edit button again
         task.querySelector(".edit-btn").style.display = "";
+
     }
 
 });
 
-// Load tasks from Local Storage
+// 7. LOAD TASKS FROM LOCAL STORAGE
 function loadTasks() {
-    const savedTasks = localStorage.getItem("tasks");
 
-    // Check whether saved tasks exist
-    if (savedTasks == null) {
-        saveTasks();
-        return;
+    const savedTasks = localStorage.getItem("tasks");
+    
+    // Check whether Local Storage contains tasks
+    if (savedTasks === null) {
+        return false;
     }
 
-    // Convert JSON text back into a JavaScript array
     const tasks = JSON.parse(savedTasks);
 
-    // Clear existing task list before loading
     taskList.innerHTML = "";
 
-    // Recreate each save task
-    tasks.forEach(function(taskData){
-        // Create list item
-        const li = document.createElement("li");
+    tasks.forEach(function(taskData) {
 
-        // Create checkbox
-        const checkbox = document.createElement("input");
-        checkbox.type = "checkbox";
-        checkbox.checked = taskData.completed;
+        const li = createTaskElement(
+            taskData.text,
+            taskData.completed,
+            taskData.id
+        );
 
-        // Create task text
-        const span = document.createElement("span");
-        span.textContent = taskData.text;
-
-        // Create Edit button
-        const editBtn = document.createElement("button");
-        editBtn.textContent = "Edit";
-        editBtn.type = "button";
-        editBtn.classList.add("edit-btn");
-
-        // Create Delete button
-        const deleteBtn = document.createElement("button");
-        deleteBtn.textContent = "Delete";
-        deleteBtn.type = "button";
-
-        // Restore completed task styling
-        if (taskData.completed) {
-            li.classList.add("completed");
-        }
-
-        // Add elements into list item
-        li.appendChild(checkbox);
-        li.appendChild(span);
-        li.appendChild(editBtn);
-        li.appendChild(deleteBtn);
-
-        // Add task into task list
         taskList.appendChild(li);
 
     });
+    return true;
 }
 
-// Load saved tasks when webpage opens
-loadTasks();
+// 8. GET TASKS FROM JSON SERVER API
+function getTasks() {
 
-// Apply search and filter after loading tasks
-filterTasks();
+    fetch(API_URL)
+
+        .then(response => {
+
+            if (!response.ok) {
+                throw new Error("Failed to retrieve tasks");
+            }
+
+            return response.json();
+
+        })
+
+        .then(data => {
+
+            console.log("JSON Server data received:", data);
+
+            // Clear existing tasks
+            taskList.innerHTML = "";
+
+            // Display tasks from JSON Server
+            data.forEach(task => {
+
+                const li = createTaskElement(
+                    task.title,
+                    task.completed,
+                    task.id
+                );
+
+                taskList.appendChild(li);
+
+            });
+
+            console.log("Tasks successfully loaded from JSON Server!");
+
+            filterTasks();
+
+        })
+
+        .catch(error => {
+
+            console.log("Error:", error);
+
+            alert("Unable to retrieve tasks from JSON Server!");
+
+        });
+
+}
+
+// 9. INITIALIZE APPLICATION
+// Check whether saved tasks exist
+const hasSavedTasks = loadTasks();
+
+// Retrieve initial tasks from API
+getTasks();
+
+
+// DOWNLOAD JSON FROM JSON SERVER
+downloadJSONBtn.addEventListener("click", function() {
+
+    // Retrieve tasks from JSON Server
+    fetch(API_URL)
+
+        .then(response => {
+
+            if (!response.ok) {
+                throw new Error("Failed to retrieve tasks");
+            }
+
+            return response.json();
+
+        })
+
+        .then(data => {
+
+            console.log("JSON data received:", data);
+
+            // Convert tasks into formatted JSON
+            const jsonData = JSON.stringify(data, null, 4);
+
+            // Create a Blob object
+            const blob = new Blob([jsonData], {
+                type: "application/json"
+            });
+
+            // Create temporary download URL
+            const url = URL.createObjectURL(blob);
+
+            // Create download link
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = "my-tasks.json";
+
+            // Download the JSON file
+            link.click();
+
+            // Release temporary URL
+            URL.revokeObjectURL(url);
+
+            console.log("JSON file downloaded successfully!");
+
+        })
+
+        .catch(error => {
+
+            console.log("Error:", error);
+            alert("Unable to download JSON data!");
+
+        });
+        
+});

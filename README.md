@@ -214,7 +214,7 @@ This project is considered a completed personal learning project. Potential enha
 
 ## 👨‍💻 Author
 
-**[Desmond Beh]**
+**Desmond Beh**
 
 Computer Science Student
 
